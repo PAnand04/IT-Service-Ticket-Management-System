@@ -7,7 +7,7 @@ Built as an MCA project at Jagan Institute of Management Studies, Rohini (GGSIPU
 **Stack:** React · Node.js · Express · MySQL · JWT · Chart.js
 
 <!-- TODO: add a screenshot of the admin dashboard -->
-![Admin dashboard]("C:\Users\Pallak Anand\Downloads\SEM3\images\Screenshot 2026-11-13 231547.png")
+![Admin dashboard]("C:\Users\Pallak Anand\Downloads\SEM3\IT Support Ticket Management\IT-Service-Ticket-Management-System\docs\screenshots\login.png")
 
 ---
 
