@@ -26,7 +26,7 @@ const pool = mysql.createPool({
 });
 
 
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -36,23 +36,44 @@ function authenticateToken(req, res, next) {
   }
 
   const token = authHeader.slice(7);
+  let decoded;
 
   try {
-    const decoded = jwt.verify(
+    decoded = jwt.verify(
       token,
       process.env.JWT_SECRET,
       { algorithms: ['HS256'] }
     );
+  } catch (error) {
+    return res.status(401).json({
+      error: 'Invalid or expired login session'
+    });
+  }
+
+  try {
+    // Re-check the account on every request so deactivated users and
+    // role changes take effect immediately instead of when the token expires.
+    const [rows] = await pool.execute(
+      'SELECT role, is_active FROM users WHERE user_id = ? LIMIT 1',
+      [decoded.userId]
+    );
+
+    if (!rows.length || !rows[0].is_active) {
+      return res.status(401).json({
+        error: 'Your account is no longer active'
+      });
+    }
 
     req.user = {
       userId: decoded.userId,
-      role: decoded.role
+      role: rows[0].role
     };
 
     next();
   } catch (error) {
-    return res.status(401).json({
-      error: 'Invalid or expired login session'
+    console.error('Auth check error:', error.message);
+    return res.status(500).json({
+      error: 'Unable to verify your session. Has the database migration been run?'
     });
   }
 }
@@ -93,7 +114,7 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const [users] = await pool.execute(
-      `SELECT user_id, full_name, email, role, password_hash
+      `SELECT user_id, full_name, email, role, password_hash, is_active
        FROM users
        WHERE email = ?
        LIMIT 1`,
@@ -111,6 +132,12 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const user = users[0];
+
+    if (!user.is_active) {
+      return res.status(403).json({
+        error: 'This account has been deactivated. Please contact an administrator.'
+      });
+    }
 
     const token = jwt.sign(
       {
@@ -170,8 +197,8 @@ app.get('/api/tickets', authenticateToken, async (req, res) => {
              t.priority, t.status, t.created_by, t.assigned_to,
              creator.full_name AS creator_name,
              technician.full_name AS technician_name,
-             t.resolution_notes, t.created_at, t.updated_at,
-             t.resolved_at
+             t.resolution_notes, t.employee_confirmed,
+             t.created_at, t.updated_at, t.resolved_at
       FROM tickets t
       JOIN categories c ON c.category_id = t.category_id
       JOIN users creator ON creator.user_id = t.created_by
@@ -201,12 +228,18 @@ app.get('/api/tickets', authenticateToken, async (req, res) => {
 });
 
 
-/* CREATE TICKET — employees only */
+/* CREATE TICKET — employees only
+   Automatically assigns a category-qualified technician with fewer than 5 active tickets.
+   If all qualified technicians are at capacity, the ticket is created as OPEN and unassigned
+   so it is not lost; an administrator can assign it when capacity becomes available.
+*/
 app.post(
   '/api/tickets',
   authenticateToken,
   authorizeRoles('EMPLOYEE'),
   async (req, res) => {
+    const connection = await pool.getConnection();
+
     try {
       const { title, description, category, priority } = req.body;
 
@@ -221,7 +254,7 @@ app.post(
         });
       }
 
-      const [categories] = await pool.execute(
+      const [categories] = await connection.execute(
         'SELECT category_id FROM categories WHERE category_name = ?',
         [category]
       );
@@ -230,41 +263,101 @@ app.post(
         return res.status(400).json({ error: 'Invalid category' });
       }
 
-      const [result] = await pool.execute(
+      await connection.beginTransaction();
+      const categoryId = categories[0].category_id;
+
+      // Lock matching technician rows so simultaneous ticket submissions cannot
+      // knowingly allocate more than five active tickets to the same technician.
+      const [eligibleTechnicians] = await connection.execute(
+        `SELECT u.user_id, u.full_name
+         FROM users u
+         INNER JOIN technician_categories tc ON tc.technician_id = u.user_id
+         WHERE u.role = 'TECHNICIAN' AND tc.category_id = ?
+         ORDER BY u.user_id
+         FOR UPDATE`,
+        [categoryId]
+      );
+
+      let assignedTo = null;
+      let lowestWorkload = Infinity;
+
+      for (const technician of eligibleTechnicians) {
+        const [workloadRows] = await connection.execute(
+          `SELECT COUNT(*) AS active_count
+           FROM tickets
+           WHERE assigned_to = ?
+             AND status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS')`,
+          [technician.user_id]
+        );
+        const activeCount = Number(workloadRows[0].active_count);
+
+        if (activeCount < 5 && activeCount < lowestWorkload) {
+          assignedTo = technician.user_id;
+          lowestWorkload = activeCount;
+        }
+      }
+
+      const initialStatus = assignedTo === null ? 'OPEN' : 'ASSIGNED';
+      const [result] = await connection.execute(
         `INSERT INTO tickets
-         (title, description, category_id, priority, created_by)
-         VALUES (?, ?, ?, ?, ?)`,
+         (title, description, category_id, priority, status, created_by, assigned_to)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
           title.trim(),
           description.trim(),
-          categories[0].category_id,
+          categoryId,
           priority,
-          req.user.userId
+          initialStatus,
+          req.user.userId,
+          assignedTo
         ]
       );
 
-      await pool.execute(
+      await connection.execute(
         `INSERT INTO ticket_history
          (ticket_id, changed_by, action, new_value)
          VALUES (?, ?, ?, ?)`,
-        [result.insertId, req.user.userId, 'TICKET_CREATED', 'OPEN']
+        [result.insertId, req.user.userId, 'TICKET_CREATED', initialStatus]
       );
 
+      if (assignedTo !== null) {
+        await connection.execute(
+          `INSERT INTO ticket_history
+           (ticket_id, changed_by, action, old_value, new_value)
+           VALUES (?, ?, ?, ?, ?)`,
+          [result.insertId, req.user.userId, 'ASSIGNED_TO_CHANGED', null, String(assignedTo)]
+        );
+      }
+
+      await connection.commit();
       res.status(201).json({
-        message: 'Ticket created successfully',
-        ticketId: result.insertId
+        message: assignedTo === null
+          ? 'Ticket created, but no qualified technician currently has capacity. An administrator can assign it later.'
+          : 'Ticket created and automatically assigned successfully.',
+        ticketId: result.insertId,
+        assignedTo,
+        status: initialStatus
       });
     } catch (error) {
+      await connection.rollback();
       console.error('Create ticket error:', error.message);
+      if (error.code === 'ER_NO_SUCH_TABLE') {
+        return res.status(500).json({
+          error: 'Technician specializations are not configured yet. Run the technician_categories SQL setup first.'
+        });
+      }
       res.status(500).json({ error: 'Could not create ticket' });
+    } finally {
+      connection.release();
     }
   }
 );
 
-
 /* UPDATE TICKET
-   Admin: assign/unassign technicians and change status
-   Technician: update status/resolution of assigned tickets only
+   Admin: assign/unassign technicians and manage ticket status,
+          but cannot close tickets directly.
+   Technician: update status/resolution of assigned tickets,
+               but cannot close tickets directly.
 */
 app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
   const ticketId = Number(req.params.id);
@@ -288,10 +381,14 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'Invalid status' });
   }
 
-  if (
-    role === 'TECHNICIAN' &&
-    (assigned_to !== undefined)
-  ) {
+  // Closing requires confirmation from the employee who created the ticket.
+  if (status === 'CLOSED') {
+    return res.status(400).json({
+      error: 'The employee must confirm the resolution before this ticket can be closed.'
+    });
+  }
+
+  if (role === 'TECHNICIAN' && assigned_to !== undefined) {
     return res.status(403).json({
       error: 'Technicians cannot assign tickets'
     });
@@ -323,9 +420,17 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
 
     const ticket = tickets[0];
 
+    // Closed tickets are permanently read-only.
+    if (ticket.status === 'CLOSED') {
+      await connection.rollback();
+      return res.status(403).json({
+        error: 'Closed tickets cannot be modified or reopened.'
+      });
+    }
+
     if (
       role === 'TECHNICIAN' &&
-      ticket.assigned_to !== req.user.userId
+      Number(ticket.assigned_to) !== Number(req.user.userId)
     ) {
       await connection.rollback();
       return res.status(403).json({
@@ -336,6 +441,7 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
     let newAssignee = ticket.assigned_to;
     let newStatus = status ?? ticket.status;
 
+    // Admin assignment and specialization validation.
     if (role === 'ADMIN' && assigned_to !== undefined) {
       if (assigned_to === null || assigned_to === '') {
         newAssignee = null;
@@ -351,7 +457,8 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
 
         const [technicians] = await connection.execute(
           `SELECT user_id FROM users
-           WHERE user_id = ? AND role = 'TECHNICIAN'`,
+           WHERE user_id = ? AND role = 'TECHNICIAN'
+           FOR UPDATE`,
           [technicianId]
         );
 
@@ -362,7 +469,61 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
           });
         }
 
+        const [specializations] = await connection.execute(
+          `SELECT 1
+           FROM technician_categories
+           WHERE technician_id = ?
+             AND category_id = ?
+           LIMIT 1`,
+          [technicianId, ticket.category_id]
+        );
+
+        if (!specializations.length) {
+          await connection.rollback();
+          return res.status(400).json({
+            error: 'This technician is not qualified to handle this ticket category.'
+          });
+        }
+
         newAssignee = technicianId;
+      }
+    }
+
+    // Enforce the maximum of five active tickets per technician.
+    if (
+      newAssignee !== null &&
+      ['OPEN', 'ASSIGNED', 'IN_PROGRESS'].includes(newStatus) &&
+      (
+        Number(newAssignee) !== Number(ticket.assigned_to) ||
+        !['OPEN', 'ASSIGNED', 'IN_PROGRESS'].includes(ticket.status)
+      )
+    ) {
+      const [targetTechnicians] = await connection.execute(
+        `SELECT user_id FROM users
+         WHERE user_id = ? AND role = 'TECHNICIAN'
+         FOR UPDATE`,
+        [newAssignee]
+      );
+
+      if (!targetTechnicians.length) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Invalid technician' });
+      }
+
+      const [capacityRows] = await connection.execute(
+        `SELECT COUNT(*) AS active_count
+         FROM tickets
+         WHERE assigned_to = ?
+           AND status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS')
+           AND ticket_id <> ?`,
+        [newAssignee, ticketId]
+      );
+
+      if (Number(capacityRows[0].active_count) >= 5) {
+        await connection.rollback();
+        return res.status(409).json({
+          error: 'This technician already has 5 active tickets. Choose another technician or wait until an active ticket is resolved or closed.'
+        });
       }
     }
 
@@ -377,9 +538,10 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
       });
     }
 
+    // Resolution notes are required when a technician resolves a ticket.
     if (
       role === 'TECHNICIAN' &&
-      ['RESOLVED', 'CLOSED'].includes(newStatus) &&
+      newStatus === 'RESOLVED' &&
       !(
         typeof resolution_notes === 'string' &&
         resolution_notes.trim()
@@ -401,8 +563,11 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
          (ticket_id, changed_by, action, old_value, new_value)
          VALUES (?, ?, ?, ?, ?)`,
         [
-          ticketId, req.user.userId, 'STATUS_CHANGED',
-          ticket.status, newStatus
+          ticketId,
+          req.user.userId,
+          'STATUS_CHANGED',
+          ticket.status,
+          newStatus
         ]
       );
     }
@@ -413,16 +578,22 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
          (ticket_id, changed_by, action, old_value, new_value)
          VALUES (?, ?, ?, ?, ?)`,
         [
-          ticketId, req.user.userId, 'ASSIGNED_TO_CHANGED',
-          ticket.assigned_to === null ? null : String(ticket.assigned_to),
+          ticketId,
+          req.user.userId,
+          'ASSIGNED_TO_CHANGED',
+          ticket.assigned_to === null
+            ? null
+            : String(ticket.assigned_to),
           newAssignee === null ? null : String(newAssignee)
         ]
       );
     }
 
     const resolvedAt =
-      ['RESOLVED', 'CLOSED'].includes(newStatus)
-        ? (ticket.resolved_at || new Date())
+      newStatus === 'RESOLVED'
+        ? (ticket.status === 'RESOLVED' && ticket.resolved_at
+            ? ticket.resolved_at
+            : new Date())
         : null;
 
     const newNotes =
@@ -430,28 +601,153 @@ app.patch('/api/tickets/:id', authenticateToken, async (req, res) => {
         ? ticket.resolution_notes
         : resolution_notes.trim() || null;
 
+    // A fresh resolution needs a fresh employee response.
+    const employeeConfirmed =
+      newStatus === 'RESOLVED' ? null : null;
+
     await connection.execute(
       `UPDATE tickets
-       SET status = ?, assigned_to = ?,
-           resolution_notes = ?, resolved_at = ?
+       SET status = ?,
+           assigned_to = ?,
+           resolution_notes = ?,
+           resolved_at = ?,
+           employee_confirmed = ?
        WHERE ticket_id = ?`,
-      [newStatus, newAssignee, newNotes, resolvedAt, ticketId]
+      [
+        newStatus,
+        newAssignee,
+        newNotes,
+        resolvedAt,
+        employeeConfirmed,
+        ticketId
+      ]
     );
 
     await connection.commit();
 
     res.json({
       message: 'Ticket updated successfully',
-      ticketId
+      ticketId,
+      status: newStatus
     });
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch (_) {}
+
     console.error('Update ticket error:', error.message);
     res.status(500).json({ error: 'Could not update ticket' });
   } finally {
     connection.release();
   }
 });
+
+/* EMPLOYEE CONFIRMS OR REJECTS A TICKET RESOLUTION */
+app.patch(
+  '/api/tickets/:id/confirmation',
+  authenticateToken,
+  authorizeRoles('EMPLOYEE'),
+  async (req, res) => {
+    const ticketId = Number(req.params.id);
+    const { confirmed } = req.body;
+
+    if (!Number.isInteger(ticketId) || ticketId < 1) {
+      return res.status(400).json({ error: 'Invalid ticket ID' });
+    }
+
+    if (typeof confirmed !== 'boolean') {
+      return res.status(400).json({
+        error: 'Please choose Yes or No'
+      });
+    }
+
+    const connection = await pool.getConnection();
+
+    try {
+      await connection.beginTransaction();
+
+      const [tickets] = await connection.execute(
+        'SELECT * FROM tickets WHERE ticket_id = ? FOR UPDATE',
+        [ticketId]
+      );
+
+      if (!tickets.length) {
+        await connection.rollback();
+        return res.status(404).json({ error: 'Ticket not found' });
+      }
+
+      const ticket = tickets[0];
+
+      // Only the employee who created the ticket can respond.
+      if (Number(ticket.created_by) !== Number(req.user.userId)) {
+        await connection.rollback();
+        return res.status(403).json({
+          error: 'You can only confirm tickets that you created'
+        });
+      }
+
+      if (ticket.status !== 'RESOLVED') {
+        await connection.rollback();
+        return res.status(400).json({
+          error: 'Only resolved tickets can be confirmed'
+        });
+      }
+
+      const confirmation = confirmed ? 'YES' : 'NO';
+      const newStatus = confirmed ? 'CLOSED' : 'IN_PROGRESS';
+
+      await connection.execute(
+        `UPDATE tickets
+         SET employee_confirmed = ?,
+             status = ?,
+             resolved_at = ?
+         WHERE ticket_id = ?`,
+        [
+          confirmation,
+          newStatus,
+          confirmed ? ticket.resolved_at : null,
+          ticketId
+        ]
+      );
+
+      await connection.execute(
+        `INSERT INTO ticket_history
+         (ticket_id, changed_by, action, old_value, new_value)
+         VALUES (?, ?, ?, ?, ?)`,
+        [
+          ticketId,
+          req.user.userId,
+          'EMPLOYEE_RESOLUTION_CONFIRMATION',
+          'RESOLVED',
+          newStatus
+        ]
+      );
+
+      await connection.commit();
+
+      res.json({
+        message: confirmed
+          ? 'Resolution confirmed. Ticket closed successfully.'
+          : 'Resolution rejected. Ticket has been reopened for further work.',
+        ticketId,
+        employee_confirmed: confirmation,
+        status: newStatus
+      });
+    } catch (error) {
+      try {
+        await connection.rollback();
+      } catch (_) {}
+
+      console.error('Employee confirmation error:', error.message);
+      res.status(500).json({
+        error: 'Could not submit resolution confirmation'
+      });
+    } finally {
+      connection.release();
+    }
+  }
+);
+
 const PORT = Number(process.env.PORT || 5000);
 
 
@@ -652,10 +948,20 @@ app.get(
   async (req, res) => {
     try {
       const [technicians] = await pool.execute(
-        `SELECT user_id, full_name, email
-         FROM users
-         WHERE role = 'TECHNICIAN'
-         ORDER BY full_name ASC`
+        `SELECT
+           u.user_id,
+           u.full_name,
+           u.email,
+           COALESCE(GROUP_CONCAT(DISTINCT c.category_name ORDER BY c.category_name SEPARATOR ', '), 'Not configured') AS specialties,
+           (SELECT COUNT(*) FROM tickets t
+            WHERE t.assigned_to = u.user_id
+              AND t.status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS')) AS active_tickets
+         FROM users u
+         LEFT JOIN technician_categories tc ON tc.technician_id = u.user_id
+         LEFT JOIN categories c ON c.category_id = tc.category_id
+         WHERE u.role = 'TECHNICIAN'
+         GROUP BY u.user_id, u.full_name, u.email
+         ORDER BY u.full_name ASC`
       );
 
       res.json(technicians);
@@ -740,6 +1046,11 @@ app.get(
     }
   }
 );
+
+
+require('./adminRoutes')(app, { pool, authenticateToken, authorizeRoles });
+require('./technicianRoutes')(app, { pool, authenticateToken, authorizeRoles });
+require('./employeeRoutes')(app, { pool, authenticateToken, authorizeRoles });
 
 
 app.listen(PORT, () => {

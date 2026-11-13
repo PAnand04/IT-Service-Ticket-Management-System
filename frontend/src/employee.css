@@ -1,0 +1,156 @@
+/* =========================================================
+   Employee additions: new ticket, confirm fixes, updates,
+   help center and the dashboard attention panel.
+   Loaded after technician.css.
+   ========================================================= */
+
+.nav-badge.info { background: var(--teal); }
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font-weight: 600;
+  font-size: 13.5px;
+  text-align: left;
+}
+.link-button:hover { color: var(--teal-dark); text-decoration: underline; text-underline-offset: 3px; }
+.row-title.big { display: inline; margin-left: 10px; font-size: 16.5px; font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* ---------- new ticket ---------- */
+.new-ticket-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+.side-stack { display: grid; gap: 16px; }
+.next-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.next-steps li { position: relative; display: flex; gap: 14px; padding: 9px 0; }
+.next-steps li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 28px;
+  bottom: -9px;
+  width: 2px;
+  background: var(--line);
+}
+.next-steps .dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, #fff);
+}
+.next-steps strong { display: block; font-size: 14px; }
+.next-steps small { color: var(--muted); font-size: 13px; }
+
+/* ---------- faq ---------- */
+.faq-list { display: grid; gap: 8px; }
+.faq {
+  border: 1px solid var(--line);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  transition: border-color 0.15s;
+}
+.faq:hover { border-color: #c4d5d8; }
+.faq[open] { border-color: var(--teal); background: var(--mist-2); }
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.2s;
+}
+.faq[open] summary::after { transform: rotate(-135deg); }
+.faq summary span:first-child { flex: 1; }
+.faq ol { margin: 0; padding: 0 20px 14px 38px; color: var(--ink-2); line-height: 1.65; }
+.faq li + li { margin-top: 4px; }
+
+.help-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 16px;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.help-cta h2 { font-size: 18px; margin-bottom: 4px; }
+.help-cta p { color: #a9c2ca; max-width: 52ch; }
+
+/* ---------- confirm fixes ---------- */
+.confirm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.confirm-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--jade);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.confirm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.confirm-card .confirm-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 0; }
+
+/* ---------- updates ---------- */
+.act-item.is-new { background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 7%, #fff), transparent 60%); margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: 12px; }
+.new-tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* ---------- dashboard attention panel ---------- */
+.attention-panel { height: 100%; display: flex; flex-direction: column; }
+.attn-block { margin-bottom: 18px; }
+.attn-block h3 { margin: 0 0 8px; font-family: var(--font-body); letter-spacing: 0; font-size: 13.5px; color: var(--muted); }
+.attn-block ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.attn-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--mist-2);
+  text-align: left;
+  color: var(--ink);
+}
+.attn-row:hover { border-color: var(--teal); }
+.attn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.attn-when { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.attn-cta { display: grid; gap: 12px; justify-items: start; margin-top: auto; padding-top: 8px; }
+.attn-cta .primary-button { margin-top: 0; }
+
+@media (max-width: 1280px) {
+  .new-ticket-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .help-cta { flex-direction: column; align-items: flex-start; }
+}

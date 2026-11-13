@@ -1,0 +1,48 @@
+/* =========================================================
+   Technician additions: work queue, performance, knowledge base.
+   Loaded after admin.css.
+   ========================================================= */
+
+.queue-toolbar { grid-template-columns: 1fr auto; }
+.queue-followup { margin-top: 16px; }
+.note-preview {
+  max-width: 340px;
+  color: var(--muted);
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+td.actions .icon-button { vertical-align: middle; width: 31px; height: 31px; }
+
+/* ---------- knowledge base ---------- */
+.kb-toolbar { grid-template-columns: minmax(240px, 1fr); gap: 12px; margin-bottom: 8px; }
+.kb-count { margin: 12px 0 14px; color: var(--muted); font-size: 13.5px; }
+.kb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.kb-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.kb-card:hover { border-color: #c4d5d8; }
+.kb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.kb-top h3 { margin: 0; font-size: 16.5px; line-height: 1.3; }
+.kb-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.kb-fix {
+  padding: 12px 14px;
+  border-radius: var(--r-field);
+  background: color-mix(in srgb, var(--jade) 9%, #fff);
+  border: 1px solid color-mix(in srgb, var(--jade) 28%, #fff);
+}
+.kb-fix small { display: block; margin-bottom: 2px; color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.kb-fix p { line-height: 1.6; overflow-wrap: anywhere; }
+.kb-problem summary { cursor: pointer; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.kb-problem summary:hover { color: var(--teal); }
+.kb-problem p { margin-top: 8px; color: var(--ink-2); line-height: 1.6; }
+.kb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+mark { padding: 0 2px; border-radius: 4px; background: #fde9b2; color: var(--ink); }
