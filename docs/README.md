@@ -7,7 +7,7 @@ Built as an MCA project at Jagan Institute of Management Studies, Rohini (GGSIPU
 **Stack:** React · Node.js · Express · MySQL · JWT · Chart.js
 
 <!-- TODO: add a screenshot of the admin dashboard -->
-![Admin dashboard](docs/screenshots/admin-dashboard.png)
+![Admin dashboard](IT-Service-Ticket-Management-System/docs/screenshots/admin-dashboard.png)
 
 ---
 
@@ -230,11 +230,11 @@ supportdesk/
 
 | Login | Admin dashboard |
 |---|---|
-| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/admin-dashboard.png) |
+| ![Login](IT-Service-Ticket-Management-System/docs/screenshots/login.png) | ![Dashboard](IT-Service-Ticket-Management-System/docs/screenshots/admin-dashboard.png) |
 
 | Unassigned queue | Reports |
 |---|---|
-| ![Queue](docs/screenshots/unassigned-queue.png) | ![Reports](docs/screenshots/reports.png) |
+| ![Queue](IT-Service-Ticket-Management-System/docs/screenshots/unassigned-queue.png) | ![Reports](IT-Service-Ticket-Management-System/docs/screenshots/reports.png) |
 
 ---
 
