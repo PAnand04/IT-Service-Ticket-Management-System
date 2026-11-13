@@ -6,7 +6,6 @@ Built as an MCA project at Jagan Institute of Management Studies, Rohini (GGSIPU
 
 **Stack:** React · Node.js · Express · MySQL · JWT · Chart.js
 
-<!-- TODO: add a screenshot of the admin dashboard -->
 ![Admin dashboard](docs/screenshots/admin-dashboard.png)
 
 ---
@@ -97,7 +96,6 @@ CREATE DATABASE supportdesk;
 ```
 
 ```bash
-# TODO: replace with your actual SQL file name(s)
 mysql -u <user> -p supportdesk < database/schema.sql
 ```
 
@@ -117,12 +115,11 @@ JWT_SECRET=use_a_long_random_string
 PORT=5000
 ```
 
-Never commit `.env`. Make sure it is listed in `.gitignore`.
 
 ### 4. Run the back end
 
 ```bash
-cd server          # TODO: use your back-end folder name
+cd backend          # TODO: use your back-end folder name
 npm install
 npm start          # TODO: or: node server.js
 ```
@@ -132,7 +129,7 @@ The API runs at `http://localhost:5000`. Check it with `GET /api/health`, which 
 ### 5. Run the front end
 
 ```bash
-cd client          # TODO: use your front-end folder name
+cd frontend          # TODO: use your front-end folder name
 npm install
 npm run dev
 ```
@@ -141,13 +138,12 @@ The app opens at `http://localhost:5173`. The back end allows this origin throug
 
 ### Demo accounts
 
-<!-- TODO: fill in your own seeded demo users, or delete this section -->
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@example.com` | `<password>` |
-| Technician | `tech@example.com` | `<password>` |
-| Employee | `employee@example.com` | `<password>` |
+| Admin | `admin@example.com` | `Admin123!` |
+| Technician | `tech@example.com` | `Tech123!` |
+| Employee | `employee@example.com` | `Employee123!` |
 
 ---
 
@@ -202,8 +198,6 @@ GROUP BY status;
 
 ## Project structure
 
-<!-- TODO: adjust to match your actual folders -->
-
 ```
 supportdesk/
 ├── server/        Express API, database access, route files
@@ -226,7 +220,6 @@ supportdesk/
 
 ## Screenshots
 
-<!-- TODO: add your images under docs/screenshots and update the file names -->
 
 | Login | Admin dashboard |
 |---|---|
