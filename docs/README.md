@@ -7,7 +7,7 @@ Built as an MCA project at Jagan Institute of Management Studies, Rohini (GGSIPU
 **Stack:** React · Node.js · Express · MySQL · JWT · Chart.js
 
 <!-- TODO: add a screenshot of the admin dashboard -->
-![Admin dashboard](docs/screenshots/admin-dashboard.png)
+![Admin dashboard]("C:\Users\Pallak Anand\Downloads\SEM3\images\Screenshot 2026-11-13 231547.png")
 
 ---
 
@@ -230,11 +230,11 @@ supportdesk/
 
 | Login | Admin dashboard |
 |---|---|
-| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/admin-dashboard.png) |
+| ![Login]("C:\Users\Pallak Anand\Downloads\SEM3\images\Screenshot 2026-11-13 231331.png") | ![Dashboard]("C:\Users\Pallak Anand\Downloads\SEM3\images\Screenshot 2026-11-13 231547.png") |
 
 | Unassigned queue | Reports |
 |---|---|
-| ![Queue](docs/screenshots/unassigned-queue.png) | ![Reports](docs/screenshots/reports.png) |
+| ![Queue]("C:\Users\Pallak Anand\Downloads\SEM3\images\Screenshot 2026-11-13 232359.png") | ![Reports]("C:\Users\Pallak Anand\Downloads\SEM3\images\Screenshot 2026-11-14 000119.png") |
 
 ---
 
