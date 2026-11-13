@@ -96,7 +96,6 @@ CREATE DATABASE supportdesk;
 ```
 
 ```bash
-# TODO: replace with your actual SQL file name(s)
 mysql -u <user> -p supportdesk < database/schema.sql
 ```
 
@@ -116,12 +115,11 @@ JWT_SECRET=use_a_long_random_string
 PORT=5000
 ```
 
-Never commit `.env`. Make sure it is listed in `.gitignore`.
 
 ### 4. Run the back end
 
 ```bash
-cd server          # TODO: use your back-end folder name
+cd backend          # TODO: use your back-end folder name
 npm install
 npm start          # TODO: or: node server.js
 ```
@@ -131,7 +129,7 @@ The API runs at `http://localhost:5000`. Check it with `GET /api/health`, which 
 ### 5. Run the front end
 
 ```bash
-cd client          # TODO: use your front-end folder name
+cd frontend          # TODO: use your front-end folder name
 npm install
 npm run dev
 ```
@@ -140,13 +138,12 @@ The app opens at `http://localhost:5173`. The back end allows this origin throug
 
 ### Demo accounts
 
-<!-- TODO: fill in your own seeded demo users, or delete this section -->
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@example.com` | `<password>` |
-| Technician | `tech@example.com` | `<password>` |
-| Employee | `employee@example.com` | `<password>` |
+| Admin | `admin@example.com` | `Admin123!` |
+| Technician | `tech@example.com` | `Tech123!` |
+| Employee | `employee@example.com` | `Employee123!` |
 
 ---
 
@@ -201,8 +198,6 @@ GROUP BY status;
 
 ## Project structure
 
-<!-- TODO: adjust to match your actual folders -->
-
 ```
 supportdesk/
 ├── server/        Express API, database access, route files
@@ -225,15 +220,14 @@ supportdesk/
 
 ## Screenshots
 
-<!-- TODO: add your images under docs/screenshots and update the file names -->
 
 | Login | Admin dashboard |
 |---|---|
-| ![Login](IT-Service-Ticket-Management-System/docs/screenshots/login.png) | ![Dashboard](IT-Service-Ticket-Management-System/docs/screenshots/admin-dashboard.png) |
+| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/admin-dashboard.png) |
 
 | Unassigned queue | Reports |
 |---|---|
-| ![Queue](IT-Service-Ticket-Management-System/docs/screenshots/unassigned-queue.png) | ![Reports](IT-Service-Ticket-Management-System/docs/screenshots/reports.png) |
+| ![Queue](docs/screenshots/unassigned-queue.png) | ![Reports](docs/screenshots/reports.png) |
 
 ---
 
