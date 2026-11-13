@@ -6,8 +6,7 @@ Built as an MCA project at Jagan Institute of Management Studies, Rohini (GGSIPU
 
 **Stack:** React · Node.js · Express · MySQL · JWT · Chart.js
 
-<!-- TODO: add a screenshot of the admin dashboard -->
-![Admin dashboard](IT-Service-Ticket-Management-System/docs/screenshots/admin-dashboard.png)
+![Admin dashboard](docs/screenshots/admin-dashboard.png)
 
 ---
 
